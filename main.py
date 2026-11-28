@@ -33,7 +33,6 @@ class IMUserEntry(Base):
 
     id = Column(String, primary_key=True)
     password = Column(String, nullable=False) # not the password, the hex hash
-    passwordChangeNonce = Column(BigInteger, nullable=False)
 
 class PlayerEntry(Base):
     from sqlalchemy import Column, BigInteger, String, ForeignKey, PrimaryKeyConstraint, ForeignKeyConstraint
@@ -208,13 +207,12 @@ login_manager = LoginManager()
 login_manager.init_app(app)
 
 class User(UserMixin):
-    def __init__(self, id, session_id, nonce):
+    def __init__(self, id, session_id):
         self.id = id
         self.session_id = session_id
-        self.nonce = nonce
 
     def get_id(self):
-        return self.id+'-'+str(self.session_id)+'-'+str(self.nonce)
+        return self.id+'-'+str(self.session_id)
 
 @app.before_request
 def force_permanent_session_lifecycle():
@@ -228,32 +226,15 @@ def force_permanent_session_lifecycle():
 @login_manager.user_loader
 def load_user(user_id):
     components=user_id.split('-')
-    user_id='-'.join(components[:-2])
-    session_id=int(components[-2])
-    nonce=int(components[-1])
+    user_id='-'.join(components[:-1])
+    session_id=int(components[-1])
     redis_client=get_redis_client()
-    if redis_client.get(f'banned-session-{session_id}')=='':
-        return None
-    user_exists=redis_client.get(f'userstate.{user_id}')
-    if user_exists is None:
-        #check postgres
-        with engine.connect() as conn:
-            user_exists=bool(conn.execute(text("SELECT id FROM im_users WHERE id=:userid"),{"userid":user_id}).scalar())
-            cookie=request.cookies.get('session')
-            redis_client.set(f'userstate.{user_id}',str(user_exists),exat=get_cookie_expiry_timestamp(cookie))
-    user_exists=user_exists=="True"
-    if not user_exists:
-      return None
-    # cache the nonce
-    if not (db_nonce:=redis_client.get(f'nonce.{user_id}')):
-        with engine.connect() as conn:
-            db_nonce=conn.execute(text("SELECT \"passwordChangeNonce\" FROM im_users WHERE id=:id"),{"id":user_id}).scalar()
-            redis_client.set(f'nonce.{user_id}',db_nonce)
-    db_nonce=int(db_nonce)
-    if db_nonce!=nonce:
-       return None # the password was changed on another device
+    if redis_client.get(f"session-{session_id}") is None:
+       with engine.connect() as conn:
+           if conn.execute(text("SELECT id FROM im_sessions WHERE id=:id"),{"id":session_id}).scalar() is None:
+              return None
     # this session is permitted
-    return User(user_id,session_id,nonce)
+    return User(user_id,session_id)
 
 
 def render_template_with_user(template_name, **kwargs):
@@ -637,14 +618,12 @@ def login_post():
     password = request.form.get('password')
     if check_user(username,password):
         import secrets
-        redis_client=get_redis_client()
-        if nonce:=redis_client.get(f'nonce.{username}'):
-            nonce=int(nonce)
-        else:
-            with engine.connect() as conn:
-                nonce=conn.execute(text("SELECT \"passwordChangeNonce\" FROM im_users WHERE id=:id"),{"id":username}).scalar()
-                redis_client.set(f'nonce.{username}',nonce)
-        login_user(User(id=username,session_id=secrets.randbits(128),nonce=nonce))
+        session_id=secrets.randbits(63)
+        login_user(User(id=username,session_id=session_id))
+        with engine.connect() as conn:
+            conn.begin()
+            conn.execute(text("INSERT INTO im_sessions (id,user_name,expiry) VALUES (:id,:username,NOW()+:interval)"),{"id":session_id,"username":username,"interval":app.config['PERMANENT_SESSION_LIFETIME']})
+            conn.commit()
         next=request.args.get('next')
         if next and next.startswith('/'):
             return redirect(next)
@@ -663,20 +642,25 @@ def change_password_post():
         return render_template_with_user("change_password.html",error="Current password incorrect")
     if new_password!=confirm_password:
         return render_template_with_user("change_password.html",error="New password and confirmation do not match")
+    import secrets
+    session_id=secrets.randbits(63)
     with engine.connect() as conn:
-        import secrets
-        nonce=secrets.randbits(63)
-        conn.execute(text("UPDATE im_users SET password=:password,\"passwordChangeNonce\"=:nonce WHERE id=:id"),{"password":argon2.PasswordHasher().hash(new_password),"id":current_user.id,"nonce":nonce})
+        conn.begin()
+        conn.execute(text("UPDATE im_users SET password=:password WHERE id=:id"),{"password":argon2.PasswordHasher().hash(new_password),"id":current_user.id})
+        conn.execute(text("DELETE FROM im_sessions WHERE user_name=:username"),{"username":current_user.id})
+        conn.execute(text("INSERT into im_sessions (id, user_name, expiry) VALUES (:id, :username, NOW()+:interval)"),{"id":session_id,"username":current_user.id,"interval":app.config['PERMANENT_SESSION_LIFETIME']})
         conn.commit()
-    get_redis_client().set(f'nonce.{current_user.id}',nonce)
-    login_user(User(id=current_user.id,session_id=current_user.session_id,nonce=nonce))
+    login_user(User(id=current_user.id,session_id=session_id))
     return render_template_with_user("cp_success.html")
 
 @app.route("/logout")
 @login_required
 def logout():
-    cookie=request.cookies.get('session')
-    get_redis_client().set(f'banned-session-{current_user.session_id}','',exat=get_cookie_expiry_timestamp(cookie))
+    get_redis_client().delete(f'session-{current_user.session_id}')
+    with engine.connect() as conn:
+        conn.begin()
+        conn.execute(text("DELETE FROM im_sessions WHERE id=:id"),{"id":current_user.session_id})
+        conn.commit()
     logout_user()
     return redirect("/login")
 

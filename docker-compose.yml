@@ -20,3 +20,15 @@ services:
       interval: 1m30s
       timeout: 10s
       retries: 3
+  cleanup:
+    image: miningbots-coolify-manager
+    command: ["python3","cleanup_timer.py"]
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+    environment:
+      - POSTGRES_CONNECT_URI=${POSTGRES_CONNECT_URI:?}
+      - PYTHONUNBUFFERED=1
+    init: true

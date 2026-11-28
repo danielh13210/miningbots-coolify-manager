@@ -13,9 +13,10 @@ class IMUserEntry(Base):
 
     id = Column(String, primary_key=True)
     password = Column(String, nullable=False) # not the password, the hex hash
+
 Base.metadata.create_all(engine)
 
 with engine.connect() as conn:
     conn.begin()
-    conn.execute(text("INSERT INTO im_users (id,password,\"passwordChangeNonce\") VALUES (:id,:password,:nonce) ON CONFLICT (id) DO NOTHING"),{"id":sys.argv[1],"password":argon2.PasswordHasher().hash(getpass.getpass("Password: ")),"nonce":secrets.randbits(63)})
+    conn.execute(text("INSERT INTO im_users (id,password) VALUES (:id,:password) ON CONFLICT (id) DO NOTHING"),{"id":sys.argv[1],"password":argon2.PasswordHasher().hash(getpass.getpass("Password: "))})
     conn.commit()
