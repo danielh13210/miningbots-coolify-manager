@@ -625,7 +625,7 @@ def login_post():
             conn.execute(text("INSERT INTO im_sessions (id,user_name,expiry) VALUES (:id,:username,NOW()+:interval)"),{"id":session_id,"username":username,"interval":app.config['PERMANENT_SESSION_LIFETIME']})
             conn.commit()
         next=request.args.get('next')
-        if next and next.startswith('/'):
+        if next and urlparse(next).netloc in ('',this_domain):
             return redirect(next)
         else:
             return redirect('/')
