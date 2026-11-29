@@ -149,32 +149,6 @@ def get_redis_client():
         )
     return redis.Redis(connection_pool=_redis_pool)
 
-def get_cookie_expiry_timestamp(raw_cookie_string: str) -> int:
-    """
-    Parses a raw classic Flask session cookie, extracts its creation time,
-    and returns the absolute Unix epoch timestamp of its exact expiration.
-    """
-    session_interface = SecureCookieSessionInterface()
-    serializer = session_interface.get_signing_serializer(app)
-
-    # Get your configured session duration in total seconds (e.g., 604800)
-    max_age_seconds = int(app.permanent_session_lifetime.total_seconds())
-
-    # loads_with_timestamp decrypts and extracts the birth datetime of the cookie
-    _, created_at_datetime = serializer.loads(
-        raw_cookie_string,
-        max_age=max_age_seconds,
-        return_timestamp=True  # ◄── This forces the return of the creation stamp
-    )
-
-    # Convert the creation datetime to a standard Unix Epoch Integer
-    created_at_epoch = int(created_at_datetime.timestamp())
-
-    # Absolute Expiry = Born Timestamp + Allowed Lifespan
-    absolute_expiry_epoch = created_at_epoch + max_age_seconds
-    return absolute_expiry_epoch
-
-
 def check_user(id,password):
     with engine.connect() as conn:
         result = conn.execute(
