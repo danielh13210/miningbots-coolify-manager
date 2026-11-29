@@ -79,15 +79,21 @@
   </div>
   {% if players %}
     {% for player in players %}
-      <div class="instance-box" id="instancebox-{{instance}}">
-        <span>Player: {{player}}</span>
-        <br>
+      <div class="instance-box" id="instancebox-{{player}}" aria-labelledby="arialabel-container-{{player}}" tabindex=0>
+        <div id="arialabel-container-{{player}}">
+          <span>Player: {{player}}</span>
+          <br>
+        </div>
         {% if showcred_player == player %}
-          <p>
+          <p id="credentials" aria-hidden="true">
             User ID: {{showcred_creds['userID']}}<br>
             Password: {{showcred_creds['password']}}<br>
-            <strong><span>Warning: copy them before they're gone. You can only see them once.</span></strong>
           </p>
+          <p class="visually-hidden" id="creds-alternative">
+            Credentials hidden. Use copy credentials button to copy.
+          </p>
+          <strong><span>Warning: copy them before they're gone. You can only see them once.</span></strong>
+          <button class="btn btn-primary" onclick="navigator.clipboard.writeText('User ID: {{showcred_creds['userID']}}\nPassword: {{showcred_creds['password']}}');">Copy Credentials</button>
         {% endif %}
         <button class="btn btn-danger" onclick="delete_player_clicked('{{player}}','{{instance}}')" id="delete-player-{{player}}">Delete</button>
       </div>
@@ -121,6 +127,7 @@
   {% if showcred_player %}
     <script>
       window.history.replaceState('','','/details?instance={{instance}}');
+      document.getElementById("instancebox-{{showcred_player}}").focus();
     </script>
   {% endif %}
 </body>

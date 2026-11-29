@@ -22,11 +22,13 @@
   </div>
   {% if instances %}
     {% for instance in instances %}
-      <div class="instance-box" id="instancebox-{{instance}}">
-        <span>Instance: {{instance}}</span>
-        {% if instances[instance]['running'] %}
-          <span class="running">Running</span>
-        {% endif %}
+      <div class="instance-box" id="instancebox-{{instance}}" tabindex=0 aria-labelledby="arialabel-container-{{instance}}">
+        <div id="arialabel-container-{{instance}}">
+          <span>Instance: {{instance}}</span>
+          {% if instances[instance]['running'] %}
+            <span class="running">Running</span>
+          {% endif %}
+        </div>
         <br>
         <span
           {% if instances[instance]['type'] == 'docker' and not instances[instance]["running"] %}
