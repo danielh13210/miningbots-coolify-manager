@@ -26,13 +26,14 @@
       class="btn-wrapper"
     {% endif %}
   >
-    <button 
-        class="btn btn-primary"
+    <button
         {% if instances[instance]['type']=="docker" and not instances[instance]["running"] %}
-          aria-disabled="true" class="disabled" style="pointer-events: auto"
+          aria-disabled="true"
           aria-description="Instance is not running, start it to open the frontend."
+          class="btn btn-primary disabled" style="pointer-events: auto"
         {% else %}
           onclick="window.open('{{frontend_url}}/?url={{instances[instance]['url']}}&observer_key={{instances[instance]['observer_key']}}&instance_name={{instance}}', '_blank')"
+          class="btn btn-primary"
         {% endif %}
       >
         Open Frontend
