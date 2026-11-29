@@ -44,7 +44,7 @@ h1.title {
   height: 20px;
 }
 
-span.btn-wrapper.disabled, button.btn[disabled] {
+span.btn-wrapper.disabled, button.btn.disabled {
   cursor: not-allowed !important;
   opacity: 1;
 }
