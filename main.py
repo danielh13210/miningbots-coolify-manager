@@ -18,7 +18,6 @@ from sqlalchemy.orm import declarative_base
 engine=create_engine(os.environ['POSTGRES_CONNECT_URI'])
 
 Base = declarative_base()
-url_to_hostname=re.compile(r'https://(.*)')
 
 class UserEntry(Base):
     from sqlalchemy import Column, String
