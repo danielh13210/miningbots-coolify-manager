@@ -130,7 +130,8 @@ class ContainerInstanceEntry(Base):
 
 Base.metadata.create_all(engine)
 
-DUMMY_HASH=argon2.PasswordHasher().hash("")
+ph=argon2.PasswordHasher()
+DUMMY_HASH=ph.hash("")
 
 import redis
 _redis_pool = None
@@ -158,7 +159,7 @@ def check_user(id,password):
         )
         password_hash=result.scalar()
         try:
-            argon2.PasswordHasher().verify(password_hash or DUMMY_HASH,password)
+            ph.verify(password_hash or DUMMY_HASH,password)
             return password_hash is not None
         except argon2.exceptions.VerifyMismatchError:
             return False
@@ -383,7 +384,7 @@ def api_new_player():
                 conn.execute(text("UPDATE observer_keys SET used=true WHERE instance=:instance AND username=:username AND observer_key=:observer_key"),{"instance":instance,"username":username,"observer_key":observer_key})
             else:
                 raise NoKeysException()
-            conn.execute(text("INSERT INTO users (id, password) VALUES (:id,:password)"),{"id":credentials["userID"],"password":argon2.PasswordHasher().hash(credentials["password"])})
+            conn.execute(text("INSERT INTO users (id, password) VALUES (:id,:password)"),{"id":credentials["userID"],"password":ph.hash(credentials["password"])})
             conn.execute(text("INSERT INTO players (username,name,instance,uploaddir,\"ownerID\",testserver,player_key,observer_key,instance_observer_key,instance_config_dir) VALUES (:username,:name,:instance,:uploaddir,:owner,:testserver,:player_key,:observer_key,:instance_observer_key,:instance_config_dir)"),{"username":username,"name":name,"instance":instance,"uploaddir":uploaddir,"owner":credentials["userID"],"testserver":f'{name}-{instance}',"player_key":player_key,"observer_key":observer_key,"instance_observer_key":instances[instance]['observer_key'],"instance_config_dir":instances[instance]['config_dir']})
             conn.commit()
         os.makedirs (uploaddir,exist_ok=True)
@@ -621,7 +622,7 @@ def change_password_post():
     session_id=secrets.randbits(63)
     with engine.connect() as conn:
         conn.begin()
-        conn.execute(text("UPDATE im_users SET password=:password WHERE id=:id"),{"password":argon2.PasswordHasher().hash(new_password),"id":current_user.id})
+        conn.execute(text("UPDATE im_users SET password=:password WHERE id=:id"),{"password":ph.hash(new_password),"id":current_user.id})
         conn.execute(text("DELETE FROM im_sessions WHERE user_name=:username"),{"username":current_user.id})
         conn.execute(text("INSERT into im_sessions (id, user_name, expiry) VALUES (:id, :username, NOW()+:interval)"),{"id":session_id,"username":current_user.id,"interval":app.config['PERMANENT_SESSION_LIFETIME']})
         conn.commit()
