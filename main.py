@@ -207,8 +207,14 @@ def load_user(user_id):
     redis_client=get_redis_client()
     if redis_client.get(f"session-{session_id}") is None:
        with engine.connect() as conn:
-           if conn.execute(text("SELECT id FROM im_sessions WHERE id=:id"),{"id":session_id}).scalar() is None:
+           expiry=conn.execute(text("SELECT expiry FROM im_sessions WHERE id=:id"),{"id":session_id}).scalar()
+           if expiry is None:
+              session.pop("_user_id", None)
+              session.pop("_fresh", None)
+              session.pop("session_token", None)
               return None
+           else:
+             redis_client.set(f'session-{session_id}','',pxat=expiry)
     # this session is permitted
     return User(user_id,session_id)
 
