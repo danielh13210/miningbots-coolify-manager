@@ -1,7 +1,7 @@
 from flask import Flask, render_template, redirect, request, jsonify, session
 from flask.sessions import SecureCookieSessionInterface
 from flask_login import LoginManager, UserMixin, login_user, login_required, logout_user, current_user
-from datetime import timedelta
+from datetime import timedelta, datetime, timezone
 import json
 import zipfile, tempfile
 import os
@@ -209,12 +209,13 @@ def load_user(user_id):
        with engine.connect() as conn:
            expiry=conn.execute(text("SELECT expiry FROM im_sessions WHERE id=:id"),{"id":session_id}).scalar()
            if expiry is None:
-              session.pop("_user_id", None)
-              session.pop("_fresh", None)
-              session.pop("session_token", None)
-              return None
+               session.pop("_user_id", None)
+               session.pop("_fresh", None)
+               session.pop("session_token", None)
+               return None
            else:
-             redis_client.set(f'session-{session_id}','',pxat=expiry)
+               redis_client.set(f'session-{session_id}','',pxat=expiry)
+               if datetime.now(timezone.utc)>=expiry: return None
     # this session is permitted
     return User(user_id,session_id)
 
@@ -650,5 +651,3 @@ def logout():
 
 @app.route("/healthcheck",methods=['GET'])
 def healthcheck(): return "",204
-
-setup_networking()
