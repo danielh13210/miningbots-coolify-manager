@@ -618,6 +618,8 @@ def change_password_post():
         return render_template_with_user("change_password.html",error="Current password incorrect")
     if new_password!=confirm_password:
         return render_template_with_user("change_password.html",error="New password and confirmation do not match")
+    if old_password==new_password:
+        return render_template_with_user("change_password.html",error="Cannot reuse the same password")
     import secrets
     session_id=secrets.randbits(63)
     with engine.connect() as conn:
